@@ -91,6 +91,7 @@ def lint_docx(
     allow_refs: bool = False,
     allow_chapter_summary: bool = False,
     require_double_sided: bool = True,
+    skip_cover_check: bool = False,
 ) -> list[CheckResult]:
     results: list[CheckResult] = []
 
@@ -218,7 +219,7 @@ def lint_docx(
             pg_fmt = pg_num.get(qn("w:fmt")) if pg_num is not None else None
             pg_start = pg_num.get(qn("w:start")) if pg_num is not None else None
             if s_idx == 0:
-                if hdr or ehdr or "PAGE" in ftr_xml or "PAGE" in eftr_xml:
+                if not skip_cover_check and (hdr or ehdr or "PAGE" in ftr_xml or "PAGE" in eftr_xml):
                     sec_errs.append("Sec 0 (Cover): must have empty odd/even header & footer")
             elif s_idx == toc_sec_idx:
                 if "PAGE" not in ftr_xml or pg_fmt != "upperRoman" or pg_start != "1":
@@ -233,15 +234,16 @@ def lint_docx(
                         sec_errs.append(f"Sec {s_idx} (Body): double-sided outer-edge footer mismatch (odd={odd_al}, even={even_al})")
 
     # Verify Sec 0 has no internal page break (prevents sparse Page 2)
-    for idx_b, child in enumerate(doc.element.body):
-        ppr = child.find(qn("w:pPr")) if child.tag == qn("w:p") else None
-        for pbb in child.xpath(".//w:pageBreakBefore"):
-            if pbb.get(qn("w:val"), "1") not in ("0", "false"):
-                sec_errs.append(f"Sec 0 contains pageBreakBefore at body[{idx_b}]")
-        if child.xpath(".//w:br[@w:type='page']"):
-            sec_errs.append(f"Sec 0 contains manual page break at body[{idx_b}]")
-        if ppr is not None and ppr.find(qn("w:sectPr")) is not None:
-            break
+    if not skip_cover_check:
+        for idx_b, child in enumerate(doc.element.body):
+            ppr = child.find(qn("w:pPr")) if child.tag == qn("w:p") else None
+            for pbb in child.xpath(".//w:pageBreakBefore"):
+                if pbb.get(qn("w:val"), "1") not in ("0", "false"):
+                    sec_errs.append(f"Sec 0 contains pageBreakBefore at body[{idx_b}]")
+            if child.xpath(".//w:br[@w:type='page']"):
+                sec_errs.append(f"Sec 0 contains manual page break at body[{idx_b}]")
+            if ppr is not None and ppr.find(qn("w:sectPr")) is not None:
+                break
 
     add("F03_SECTIONS", not sec_errs, f"All {len(doc.sections)} sections pass A4, headers/footers, and cover layout" if not sec_errs else "Section/header/footer issues", sec_errs)
 
@@ -423,6 +425,7 @@ def main() -> int:
     ap.add_argument("--allow-refs", action="store_true", help="Allow 参考文献 and [1]-[20] citations")
     ap.add_argument("--allow-chapter-summary", action="store_true", help="Allow 本章小结 subsections")
     ap.add_argument("--single-sided", action="store_true", help="Do not require odd/even double-sided headers/footers")
+    ap.add_argument("--skip-cover-check", action="store_true", help="Preserve an official template cover without enforcing Sec 0 cover rules")
     args = ap.parse_args()
 
     allowed = set(f.strip() for f in args.fonts.split(",") if f.strip()) if args.fonts else set(DEFAULT_ALLOWED_FONTS)
@@ -434,6 +437,7 @@ def main() -> int:
         allow_refs=args.allow_refs,
         allow_chapter_summary=args.allow_chapter_summary,
         require_double_sided=not args.single_sided,
+        skip_cover_check=args.skip_cover_check,
     )
 
     ok = all(r.passed for r in results)

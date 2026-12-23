@@ -28,7 +28,7 @@ Python tools below as hard gates instead of relying on manual inspection.
    ```bash
    python3 scripts/lint_docx.py report.docx --json
    ```
-   Optional flags: `--allow-color`, `--allow-abstract`, `--allow-refs`, `--fonts "Songti SC,Heiti SC,Times New Roman,Menlo,PingFang SC,STIX Two Math"`.
+   Optional flags: `--allow-color`, `--allow-abstract`, `--allow-refs`, `--skip-cover-check`, `--fonts "Songti SC,Heiti SC,Times New Roman,Menlo,PingFang SC,STIX Two Math"`.
 2. **Visual spot-check** on real rendered pages (catches Pages/Word cell clipping & orphan page breaks):
    ```bash
    python3 scripts/render_pages.py report.docx /tmp/docx_pages
@@ -45,6 +45,7 @@ Python tools below as hard gates instead of relying on manual inspection.
 
 ## Hard Rules (Enforced by Tools)
 
+- **Cover / Template**: When a reference template (`.docx`/`.pdf`) is provided, keep or mirror the template's cover page directly instead of inventing a new cover. Use `--skip-cover-check` when preserving an official template cover's original styling/breaks.
 - **Format**: Pure monochrome (`#000000` three-line tables `1.5pt`/`0.75pt`, no vertical lines, `tblHeader`, `cantSplit`, body `vAlign="top"`), split CJK vs Latin/digit runs (`Songti SC`/`Heiti SC` + `Times New Roman`), explicit `<w:rFonts>` on every header/footer/`PAGE` run, double-sided odd/even headers & outer-edge page numbers, centered H1/captions/figures, zero blank pages, zero Markdown syntax or `▪`/`•`/`●` bullet dots.
 - **Diagrams**: Never draw diagrams with Python (`matplotlib`/`Pillow`); use professional vector software (`draw.io`/Visio) with zero text above/below the graphic inside the PNG.
 - **Prose (Defensive Check Only)**: Strip defensive hedging & AI filler (`值得注意的是`, `需要指出的是`, `尽管受限于`, `最大限度地避免`, `综上所述`, `由此可见`, `随着…飞速发展`, `坚实基石`, `深度赋能`). State design decisions directly.
